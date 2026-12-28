@@ -90,3 +90,13 @@ nav a { display: flex; align-items: center; min-height: 44px; border-top: 1px so
 .suggestions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 12px; }
 .suggestions button { min-height: 44px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 999px; background: #fff; font-size: 13px; }
 .chat-input { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+
+/* Keep the left column in view on wide screens. */
+@media (min-width: 1024px) {
+  .sidebar { position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; }
+  .sidebar > * { flex-shrink: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
