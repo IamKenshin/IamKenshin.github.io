@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { askChat, isBackendConfigured } from '../api/client';
+import { askChat, isBackendConfigured, RequestError, type ChatTurn } from '../api/client';
 import { profile } from '../data/resume';
 
 interface Message { from: 'me' | 'bot'; text: string }
 
 const GREETING: Message = { from: 'bot', text: 'Hi! Ask me about Ryan’s experience, skills or projects.' };
 const SUGGESTIONS = ['AWS experience?', 'Has he led a team?'];
+// The backend accepts at most 3 earlier exchanges, each entry up to 2,000 characters.
+const HISTORY_TURNS = 6;
 
 export function ChatWidget({ open, onToggle }: { open: boolean; onToggle: (open: boolean) => void }) {
   const [messages, setMessages] = useState<Message[]>([GREETING]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  // Held in memory only, so a refresh or closing the tab clears it.
+  const [history, setHistory] = useState<ChatTurn[]>([]);
   const log = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -28,9 +32,17 @@ export function ChatWidget({ open, onToggle }: { open: boolean; onToggle: (open:
     }
     setBusy(true);
     try {
-      add({ from: 'bot', text: await askChat(question) });
-    } catch {
-      add({ from: 'bot', text: `Sorry, I couldn’t answer that. You can email ${profile.email}.` });
+      const answer = await askChat(question, history);
+      add({ from: 'bot', text: answer });
+      setHistory((all) => [
+        ...all,
+        { role: 'user' as const, text: question },
+        { role: 'assistant' as const, text: answer.slice(0, 2000) },
+      ].slice(-HISTORY_TURNS));
+    } catch (error) {
+      const limited = error instanceof RequestError && error.status === 429;
+      const sorry = limited ? 'I’ve reached my question limit for now.' : 'Sorry, I couldn’t answer that.';
+      add({ from: 'bot', text: `${sorry} You can email ${profile.email}.` });
     } finally {
       setBusy(false);
     }
